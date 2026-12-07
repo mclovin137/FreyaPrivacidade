@@ -36,7 +36,7 @@ jobs:
           # Liquid: a guarda barra {{, mas o Jekyll 3 também executa {% sem front matter
           if grep -nF '{%' index.md; then echo "index.md com tag Liquid" >&2; exit 1; fi
           # layout próprio, sem script nem recurso de terceiros (o tema padrão carregava anchor-js de CDN)
-          if grep -niE '<script|<link|<img|<iframe|https?://' _layouts/default.html; then
+          if grep -niE '<script|<link|<img|<iframe|<object|<embed|<meta[^>]*http-equiv|https?://|//[a-z0-9]|url\(|@import' _layouts/default.html; then
             echo "layout com recurso externo ou script" >&2; exit 1
           fi
 
