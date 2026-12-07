@@ -1,0 +1,63 @@
+# Publica a política de privacidade do Freya no GitHub Pages (task 0114, Neo B6).
+# Nada vai ao ar sem passar pela mesma guarda de placeholder do repositório do Freya: o job `guarda`
+# roda antes do build, e o deploy depende dele. O index.md é cópia byte a byte de
+# docs/privacidade/politica-de-privacidade.md do Freya (scripts/publicar-politica.sh).
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  guarda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Guarda de placeholder da política
+        run: bash .github/scripts/guard-politica-placeholder.sh index.md
+      - name: Só a política é publicada
+        run: |
+          extras=$(git ls-files | grep -vxE 'index\.md|_config\.yml|\.github/.*' || true)
+          [ -z "$extras" ] || { echo "arquivo fora do esperado: $extras" >&2; exit 1; }
+          # _config.yml só com title e lang: remote_theme, plugins ou include buscariam código de fora
+          chaves=$(grep -vE '^(title|lang): ' _config.yml || true)
+          [ -z "$chaves" ] || { echo "_config.yml com chave fora de title/lang" >&2; exit 1; }
+          # Liquid: a guarda barra {{, mas o Jekyll 3 também executa {% sem front matter
+          if grep -nF '{%' index.md; then echo "index.md com tag Liquid" >&2; exit 1; fi
+
+  build:
+    needs: guarda
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
